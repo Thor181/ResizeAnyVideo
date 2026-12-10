@@ -1,0 +1,13 @@
+{
+  "name": "resize-any-video",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e:install": "node tests/e2e/install.js",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
