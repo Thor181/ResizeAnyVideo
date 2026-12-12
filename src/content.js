@@ -7,7 +7,8 @@
   const KEY = `site:${host}`;
   const AUTO = { mode: 'auto' };
 
-  // Запись домена: { target, width, height, dx, dy }. width === null — элемент выбран, размер ещё нет.
+  // Запись домена: { target, width, height, dx, dy, z }. width === null — элемент выбран, размер ещё нет.
+  // z — z-index плеера; null — поверх всего.
   let record = null;
   let found = null; // { target, media }
   let shown = null; // фактический box на странице
@@ -18,7 +19,7 @@
 
   // Storage не сохраняет порядок ключей, поэтому сравниваем по полям.
   const sameRecord = (a, b) => a === b || Boolean(a && b)
-    && ['width', 'height', 'dx', 'dy'].every((k) => a[k] === b[k])
+    && ['width', 'height', 'dx', 'dy'].every((k) => a[k] === b[k]) && (a.z ?? null) === (b.z ?? null)
     && a.target.mode === b.target.mode && a.target.selector === b.target.selector;
 
   const isAlive = (f) => Boolean(f) && f.target.isConnected && f.media.isConnected && f.target.offsetWidth > 0;
@@ -55,8 +56,8 @@
     return locate() && { ...resizer.layoutSize(found.target), dx: 0, dy: 0 };
   }
 
-  function show(box) {
-    shown = resizer.apply(found.target, found.media, box);
+  function show(box, z = record?.z ?? null) {
+    shown = resizer.apply(found.target, found.media, box, z ?? undefined);
     watchParent(found.target);
   }
 
@@ -101,7 +102,7 @@
     }
   }
 
-  const commit = () => shown && save({ target: record?.target ?? AUTO, ...shown });
+  const commit = (z = record?.z ?? null) => shown && save({ target: record?.target ?? AUTO, ...shown, z });
 
   async function reset() {
     overlay.close();
@@ -135,7 +136,9 @@
     picker.start(async (el) => {
       const path = selector.build(el);
       forgetTarget();
-      await save({ target: { mode: 'picked', selector: path }, width: null, height: null, dx: 0, dy: 0 });
+      await save({
+        target: { mode: 'picked', selector: path }, width: null, height: null, dx: 0, dy: 0, z: record?.z ?? null,
+      });
       // Если элемент выбран, берём именно его, а не первое совпадение селектора.
       const media = finder.findFill(el);
       found = { target: el, media, path: pathOf(media) };
@@ -159,16 +162,18 @@
       saved: Boolean(record),
       width: size ? Math.round(size.width) : null,
       height: size ? Math.round(size.height) : null,
+      z: record?.z ?? null,
     };
   }
 
   const commands = {
     status,
-    async setSize({ size, keepRatio }) {
+    async setSize({ size, keepRatio, z = record?.z ?? null }) {
       const box = currentBox();
       if (box) {
-        show(geometry.setSize(box, size, keepRatio));
-        await commit();
+        z = Number.isInteger(z) ? Math.max(0, Math.min(z, resizer.Z)) : null;
+        show(geometry.setSize(box, size, keepRatio), z);
+        await commit(z);
       }
       return status();
     },

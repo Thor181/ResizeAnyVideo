@@ -111,6 +111,37 @@ for (const [url, target, height] of cases) {
   });
 }
 
+test('z-index: сосед с z-index выше остаётся поверх, значение сохраняется', async ({ context, server, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(server('/flex'));
+  await page.waitForTimeout(700);
+  const popup = await openPopup(page);
+  await popup.locator('#z').fill('1');
+  await setSize(popup, 800, 450);
+
+  const sideOnTop = () => page.evaluate(() => {
+    const r = document.querySelector('#side').getBoundingClientRect();
+    return Boolean(document.elementFromPoint(r.x + 20, r.y + 20)?.closest('#side'));
+  });
+  const check = async () => {
+    await expect.poll(async () => (await rect(page, '#player')).w).toBe(800);
+    expect(await page.locator('#player').evaluate((el) => getComputedStyle(el).zIndex)).toBe('1');
+    expect(await sideOnTop()).toBe(true);
+  };
+  await check();
+  await page.reload();
+  await check();
+  await popup.reload();
+  await expect(popup.locator('#z')).toHaveValue('1');
+
+  // Пустое поле — снова поверх всего.
+  await popup.locator('#z').fill('');
+  await popup.locator('#size button').click();
+  await expect.poll(sideOnTop).toBe(false);
+  await popup.reload();
+  await expect(popup.locator('#z')).toHaveValue('');
+});
+
 async function dragHandle(page, name, mx, my, shift = false) {
   const h = await page.locator(`rav-overlay .handle[data-handle=${name}]`).boundingBox();
   const x = h.x + h.width / 2; const y = h.y + h.height / 2;

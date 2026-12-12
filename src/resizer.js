@@ -148,17 +148,15 @@
     }
   }
 
-  const ANCESTOR_CSS = (() => {
-    const unclip = {
-      overflow: 'visible', contain: 'none', 'clip-path': 'none', 'min-width': 0, 'min-height': 0,
-    };
-    return [
-      rule(sel('data-rav-unclip', 'block'), { ...unclip, display: 'flow-root' }),
-      rule(sel('data-rav-unclip', 'other'), unclip),
-      rule(sel('data-rav-raise', 'positioned'), { 'z-index': Z }),
-      rule(sel('data-rav-raise', 'static'), { 'z-index': Z, position: 'relative' }),
-    ].join('\n');
-  })();
+  const UNCLIP = {
+    overflow: 'visible', contain: 'none', 'clip-path': 'none', 'min-width': 0, 'min-height': 0,
+  };
+  const ancestorCss = (z) => [
+    rule(sel('data-rav-unclip', 'block'), { ...UNCLIP, display: 'flow-root' }),
+    rule(sel('data-rav-unclip', 'other'), UNCLIP),
+    rule(sel('data-rav-raise', 'positioned'), { 'z-index': z }),
+    rule(sel('data-rav-raise', 'static'), { 'z-index': z, position: 'relative' }),
+  ].join('\n');
 
   /** Верхняя граница без учёта прокрутки: и страницы, и блоков вокруг плеера. */
   function layoutTop(target) {
@@ -167,8 +165,11 @@
     return top;
   }
 
-  /** Применить box к target. Возвращает фактический box (он мог быть вписан в окно). */
-  function apply(target, media, box) {
+  /**
+   * Применить box к target. z — z-index плеера и поднятых предков (по умолчанию поверх всего).
+   * Возвращает фактический box (он мог быть вписан в окно).
+   */
+  function apply(target, media, box, z = Z) {
     clear();
     const natural = layoutSize(target);
     if (!natural.width || !natural.height) return null;
@@ -198,7 +199,7 @@
         flex: 'none',
         margin,
         translate: `${fit.dx}px ${fit.dy}px`,
-        'z-index': Z,
+        'z-index': z,
         transition: 'none',
         ...(cs.position === 'static' ? { position: 'relative', inset: 'auto' } : {}),
         ...(cs.display === 'inline' && !replaced ? { display: 'inline-block' } : {}),
@@ -206,7 +207,7 @@
         ...(px(cs.paddingTop) + px(cs.paddingBottom) > natural.height * 0.3 ? { padding: 0 } : {}),
       }),
       ...chain.map((item, i) => fillRule(i, item, item.el === media)),
-      ANCESTOR_CSS,
+      ancestorCss(z),
     ].join('\n');
 
     mark(target, 'data-rav-target');
@@ -230,5 +231,5 @@
       && active.target.offsetWidth > 0;
   }
 
-  RAV.resizer = { apply, clear, isIntact, layoutSize };
+  RAV.resizer = { Z, apply, clear, isIntact, layoutSize };
 })();

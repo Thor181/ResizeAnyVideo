@@ -10,6 +10,7 @@ function render(s) {
     $('status').textContent = `${s.picked ? 'Выбранный элемент' : 'Видео найдено'}: ${s.width} × ${s.height}`;
     $('width').value = s.width;
     $('height').value = s.height;
+    $('z').value = s.z ?? '';
     ratio = s.width / s.height;
   } else {
     $('status').textContent = s.picked
@@ -52,7 +53,8 @@ $('ratio').addEventListener('change', () => {
 $('size').addEventListener('submit', guarded(async () => {
   // Поля уже пересчитаны по пропорции, поэтому размер передаём как есть.
   const size = { width: Number($('width').value), height: Number($('height').value) };
-  render(await send('setSize', { size, keepRatio: false }));
+  const z = $('z').value === '' ? null : Number($('z').value);
+  render(await send('setSize', { size, keepRatio: false, z }));
 }));
 $('frame').addEventListener('click', guarded(async () => {
   await send('frame');
